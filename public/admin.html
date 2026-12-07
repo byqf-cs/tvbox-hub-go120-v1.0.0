@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>配置源管理 · 后台</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="admin">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <div class="logo alt">管</div>
+        <div>
+          <h1>配置源管理 <span class="tag">后台</span></h1>
+          <p class="sub">增删改、批量导入导出，改动即时生效于前台</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn" href="/">← 返回前台</a>
+        <button class="btn" id="btn-io">导入 / 导出</button>
+        <button class="btn" id="btn-fetch">手动抓取</button>
+        <button class="btn" id="btn-tvbox-discover-open">自动发现接口</button>
+        <button class="btn btn-primary" id="btn-add">+ 添加配置源</button>
+        <button class="btn" id="btn-settings" hidden>功能设置</button>
+        <button class="btn" id="btn-overview" hidden>数据概览</button>
+        <button class="btn" id="btn-users" hidden>用户管理</button>
+        <button class="btn btn-danger-ghost" id="btn-logout" hidden>退出登录</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="banner-warn" id="default-pass-banner" hidden>
+      <span>⚠️ 当前仍在使用默认密码（admin），任何人都能登录后台，建议立即修改。</span>
+      <button class="btn btn-sm" id="btn-change-pass">立即修改</button>
+    </div>
+    <section class="card pending-card" id="pending-card" hidden>
+      <details class="fold-card" id="pending-fold">
+        <summary class="card-head fold-head" title="点击展开 / 收起">
+          <div>
+            <h2>待审核投稿 <span class="badge" id="pending-count">0</span></h2>
+            <p class="sub">通过后立即出现在前台列表；拒绝会直接删除该投稿</p>
+          </div>
+          <div class="fold-actions">
+            <button class="btn btn-sm" id="btn-pending-refresh">刷新</button>
+            <span class="fold-caret" aria-hidden="true">▶</span>
+          </div>
+        </summary>
+        <div class="table-scroll">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th class="c-name">名称</th>
+                <th class="c-url">链接 URL</th>
+                <th class="c-status">状态</th>
+                <th class="c-time">提交时间</th>
+                <th class="c-ops wide-ops">操作</th>
+              </tr>
+            </thead>
+            <tbody id="pending-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="card pending-card" id="message-card" hidden>
+      <details class="fold-card" id="message-fold">
+        <summary class="card-head fold-head" title="点击展开 / 收起">
+          <div>
+            <h2>访客留言 <span class="badge" id="message-count">0</span></h2>
+            <p class="sub">前台「我要留言」提交的内容，可查看、编辑、删除；留言者 IP 与联系方式仅后台可见</p>
+          </div>
+          <div class="fold-actions">
+            <button class="btn btn-sm" id="btn-message-refresh">刷新</button>
+            <span class="fold-caret" aria-hidden="true">▶</span>
+          </div>
+        </summary>
+        <div class="table-scroll">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th class="c-name">留言内容</th>
+                <th class="c-url">联系方式</th>
+                <th class="c-status">留言者 IP</th>
+                <th class="c-time">留言时间</th>
+                <th class="c-ops wide-ops">操作</th>
+              </tr>
+            </thead>
+            <tbody id="message-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="stats" id="stats">
+      <div class="stat"><span class="num" id="stat-total">0</span><span class="label">总数</span></div>
+      <div class="stat"><span class="num ok" id="stat-ok">0</span><span class="label">在线</span></div>
+      <div class="stat"><span class="num bad" id="stat-bad">0</span><span class="label">失效</span></div>
+      <div class="stat"><span class="num" id="stat-unknown">0</span><span class="label">未检测</span></div>
+    </section>
+
+    <section class="toolbar">
+      <div class="search">
+        <input type="search" id="search" placeholder="搜索名称或链接…" autocomplete="off" />
+      </div>
+      <div class="filters">
+        <select id="filter">
+          <option value="all">全部状态</option>
+          <option value="ok">仅在线</option>
+          <option value="bad">仅失效</option>
+          <option value="unknown">仅未检测</option>
+        </select>
+        <select id="pub-filter" title="按是否发布到前台筛选">
+          <option value="all">全部发布状态</option>
+          <option value="on">仅已发布（前台可见）</option>
+          <option value="off">仅未发布（只后台可见）</option>
+        </select>
+        <button class="btn" id="btn-check-all">检测全部</button>
+        <button class="btn" id="btn-audit" title="批量检查列表里有没有不符合导入格式的条目">格式体检</button>
+        <button class="btn btn-primary" id="btn-batch-pub">发布到前台</button>
+        <button class="btn" id="btn-batch-unpub">取消发布</button>
+        <button class="btn btn-danger-ghost" id="btn-batch-del" disabled>批量删除</button>
+        <button class="btn btn-danger-ghost" id="btn-clear-bad" disabled>清除失效</button>
+        <span class="muted small" id="sel-count"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="table-scroll">
+        <table class="tbl cfg-tbl">
+          <thead>
+            <tr>
+              <th class="c-check"><input type="checkbox" id="check-all" title="全选当前列表" /></th>
+              <th class="c-idx">#</th>
+              <th class="c-name">名称</th>
+              <th class="c-url">链接 URL</th>
+              <th class="c-status th-sort" id="th-status" title="点击按检测延时排序">状态</th>
+              <th class="c-ops wide-ops cfg-ops">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="empty" hidden>
+        <p>还没有配置源</p>
+        <p class="muted">点击右上角「添加配置源」或「导入」开始</p>
+      </div>
+    </section>
+    <p class="muted small" id="pub-hint" style="margin:8px 2px 0">
+      新导入 / 自动抓取的配置源默认<strong>不发布</strong>，只在这里可见；勾选后点「发布到前台」才会出现在主页。
+      前台当前显示 <strong id="pub-count">0</strong> 条，共 <strong id="cfg-total">0</strong> 条。
+    </p>
+
+    <footer class="foot">
+      <p class="muted">仅用于管理你自己有权限的接口配置链接，请勿托管或分发侵权内容。</p>
+    </footer>
+  </main>
+
+  <!-- 添加 / 编辑 -->
+  <div class="modal nested" id="modal-edit" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box">
+      <h2 id="edit-title">添加配置源</h2>
+      <form id="edit-form">
+        <label>名称<input type="text" id="f-name" placeholder="留空则自动取域名" /></label>
+        <label>链接 URL<i>*</i><input type="text" id="f-url" placeholder="https://example.com/tv.json（可省略 http://）" required /></label>
+        <label>备注<input type="text" id="f-note" placeholder="可选，仅后台可见" /></label>
+        <label class="set-row sub" id="f-publish-row" style="padding-left:0">
+          <input type="checkbox" id="f-publish" /> 保存后立即发布到前台主页
+        </label>
+        <p class="muted small" style="margin:-4px 0 6px">不勾选则只保存到后台列表，之后可随时在列表里点「发布」。</p>
+        <div class="modal-ops">
+          <button type="button" class="btn" data-close>取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 管理员权限分配 -->
+  <div class="modal nested" id="modal-admin-perm" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box mid">
+      <h2 id="admin-perm-title">设置管理员权限</h2>
+      <p class="muted small" id="admin-perm-sub"></p>
+      <p class="muted small">勾选该管理员可以操作的事件。未勾选的事件，该账号在后台点击会被拒绝。<strong>留言查看不在此列——管理员一律看不到留言。</strong></p>
+      <div class="perm-grid" id="perm-grid">
+        <label class="perm-row"><input type="checkbox" data-perm="review" /> 审核主页投稿（默认开启）</label>
+        <label class="perm-row"><input type="checkbox" data-perm="viewConfigs" /> 查看接口列表</label>
+        <label class="perm-row"><input type="checkbox" data-perm="editConfig" /> 新增 / 编辑接口</label>
+        <label class="perm-row"><input type="checkbox" data-perm="deleteConfig" /> 删除接口</label>
+        <label class="perm-row"><input type="checkbox" data-perm="check" /> 检测接口</label>
+        <label class="perm-row"><input type="checkbox" data-perm="importExport" /> 导入 / 导出</label>
+        <label class="perm-row"><input type="checkbox" data-perm="manageSources" /> 管理抓取源 / 接口发现</label>
+      </div>
+      <div class="modal-ops">
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="admin-perm-cancel" data-close>取消</button>
+        <button type="button" class="btn btn-primary" id="admin-perm-save">保存权限</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 导入 / 导出 -->
+  <div class="modal" id="modal-import" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box wide">
+      <div class="user-tabs" id="io-tabs">
+        <button type="button" class="tab on" data-iotab="import">导入</button>
+        <button type="button" class="tab" data-iotab="export">导出</button>
+      </div>
+
+      <div id="io-tab-import">
+        <p class="muted small">支持 JSON 数组、<code>名称,链接</code> 每行一条、纯链接每行一条。粘贴后自动解析成下面的列表，<strong>可以先检测、只导入可用的</strong>。<br />
+          导入时会按「功能设置 → 允许导入的格式」统一过滤，不符合格式的会被直接丢弃；<strong>导入后默认只在后台可见，需要手动「发布到前台」。</strong></p>
+        <textarea id="import-text" rows="7" placeholder='[
+  {"name":"示例源","url":"https://example.com/a.json"}
+]
+或
+饭太硬,http://fty.888484.xyz/tv
+https://raw.githubusercontent.com/xx/yy/main/m.json'></textarea>
+        <div class="row">
+          <input type="file" id="import-file" accept=".json,.txt,.m3u" />
+          <span class="muted small" id="import-hint"></span>
+        </div>
+        <div class="fetch-status muted small" id="import-status"></div>
+        <div class="modal-ops fetch-ops">
+          <label class="check-all"><input type="checkbox" id="import-all" /> 全选</label>
+          <button type="button" class="btn btn-sm" id="btn-import-check">检测全部</button>
+          <button type="button" class="btn btn-sm" id="btn-import-onlyok" disabled>仅选可用</button>
+          <span class="muted small" id="import-count"></span>
+          <span class="spacer"></span>
+          <button type="button" class="btn" data-close>取消</button>
+          <button type="button" class="btn btn-primary" id="btn-import-go" disabled>导入选中</button>
+        </div>
+        <div class="fetch-list" id="import-list"></div>
+      </div>
+
+      <div id="io-tab-export" hidden>
+        <p class="muted small">把当前列表导出备份，或复制全部链接。<span id="io-count"></span></p>
+        <div class="io-grid">
+          <div class="io-card">
+            <div class="io-name">JSON</div>
+            <div class="muted small">含名称 / 链接 / 备注，可再次导入</div>
+            <button type="button" class="btn btn-primary" id="btn-export-json">下载 JSON</button>
+          </div>
+          <div class="io-card">
+            <div class="io-name">TXT</div>
+            <div class="muted small">每行「名称,链接」，通用格式</div>
+            <button type="button" class="btn" id="btn-export-txt">下载 TXT</button>
+          </div>
+          <div class="io-card">
+            <div class="io-name">纯链接</div>
+            <div class="muted small">只复制链接，每行一条</div>
+            <button type="button" class="btn" id="btn-export-copy">复制全部链接</button>
+          </div>
+        </div>
+        <div class="modal-ops">
+          <span class="spacer"></span>
+          <button type="button" class="btn" data-close>关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 格式体检：批量找出不符合导入格式的条目，预览确认后再清理 -->
+  <div class="modal" id="modal-audit" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box wide">
+      <h2>格式体检</h2>
+      <p class="muted small">
+        按当前「允许的导入格式」检查后台列表，找出明显不是配置源的条目（网页 / 图片 / 脚本 / 压缩包等）。
+        这里只做检查，<strong>点「清理选中」才会真正删除</strong>；删除前下面的清单就是全部将被删掉的内容。
+      </p>
+      <div id="audit-summary" class="muted small"></div>
+      <label class="set-row sub" style="padding-left:0">
+        <input type="checkbox" id="audit-probe" /> 同时实测「无法按后缀判断」的条目（慢一些，但能识别不带后缀的接口和伪装成配置的网页）
+      </label>
+      <div class="fetch-list" id="audit-list"></div>
+      <div class="modal-ops">
+        <label class="check-all"><input type="checkbox" id="audit-all" /> 全选可清理项</label>
+        <span class="muted small" id="audit-count"></span>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="btn-audit-rerun">重新体检</button>
+        <button type="button" class="btn" data-close>关闭</button>
+        <button type="button" class="btn btn-danger" id="btn-audit-clean" disabled>清理选中</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 用户管理 -->
+  <div class="modal" id="modal-users" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box wide">
+      <div class="user-tabs" id="users-tabs">
+        <button type="button" class="tab on" data-utab="registered">注册用户管理</button>
+        <button type="button" class="tab" data-utab="admins">管理员</button>
+        <button type="button" class="tab" data-utab="system">系统用户管理</button>
+      </div>
+
+      <div id="users-tab-registered">
+        <h2>注册用户 <span class="muted small" id="users-count"></span></h2>
+        <p class="muted small">这些是前台注册的用户，删除后其收藏也会一并消失（不影响接口列表）。可把信任的注册用户提拔为「管理员」，分担审核投稿等工作。</p>
+        <div class="pw-bar">
+          <label class="check-all"><input type="checkbox" id="users-show-pw" /> 显示明文密码</label>
+          <span class="muted small" id="users-pw-hint"></span>
+        </div>
+        <div class="fetch-list" id="users-list"></div>
+      </div>
+
+      <div id="users-tab-admins" hidden>
+        <h2>管理员（子管理员）</h2>
+        <p class="muted small">在「注册用户管理」里点「设为管理员」即立即生效：默认获得 <strong>审核主页投稿 / 查看接口列表 / 检测接口</strong> 三项权限，并立刻出现在本页；需要增减权限时点下方「编辑权限」逐项勾选。<strong>管理员无论怎么勾选都看不到留言。</strong></p>
+        <div class="fetch-list" id="admins-list"></div>
+      </div>
+
+      <div id="users-tab-system" hidden>
+        <h2>系统用户（后台管理员）</h2>
+        <p class="muted small">这是你自己的登录账号，修改后立即生效，其他设备上的登录会自动失效。系统用户拥有全部权限，并可提拔 / 管理管理员。</p>
+        <form id="account-form">
+          <label>当前密码<i>*</i><input type="password" id="f-old-pass" autocomplete="current-password" required /></label>
+          <label>用户名<input type="text" id="f-new-user" placeholder="2-24 位字母数字 _ . @ -" autocomplete="username" required /></label>
+          <label>新密码<i>*</i><input type="password" id="f-new-pass" placeholder="至少 4 位" autocomplete="new-password" required /></label>
+          <label>确认新密码<i>*</i><input type="password" id="f-new-pass2" autocomplete="new-password" required /></label>
+          <button type="submit" class="btn btn-primary">保存修改</button>
+        </form>
+      </div>
+
+      <div class="modal-ops">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>关闭</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="modal" id="modal-overview" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box mid">
+      <h2>数据概览</h2>
+      <p class="muted small" id="ov-dir"></p>
+      <div class="table-scroll">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>文件</th>
+              <th>用途</th>
+              <th>条目</th>
+              <th>大小</th>
+              <th>最后写入</th>
+            </tr>
+          </thead>
+          <tbody id="ov-files"></tbody>
+        </table>
+      </div>
+      <div class="set-group" id="ov-runtime" style="margin-top:12px"></div>
+      <h3 class="set-title" style="margin:14px 0 6px">滥用日志（按 IP 汇总，最近最多 20 个）</h3>
+      <div id="ov-abuse" class="muted small">加载中…</div>
+      <div class="modal-ops">
+        <span class="spacer"></span>
+        <button class="btn" id="ov-refresh">刷新</button>
+        <button class="btn" data-close>关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 封禁 IP（会从「数据概览」的滥用表、「功能设置」里打开，所以必须是 nested 才压得住父弹窗） -->
+  <div class="modal nested" id="modal-ban" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box">
+      <h2>封禁 IP</h2>
+      <p class="muted small" id="ban-dlg-hint">被封的地址将打不开本站任何页面和接口（返回 403）。</p>
+      <label>IP / 网段 / 通配<i>*</i>
+        <input type="text" id="ban-dlg-ip" placeholder="1.2.3.4　或　1.2.3.0/24　或　192.168.*.*" />
+      </label>
+      <label>封禁时长
+        <select id="ban-dlg-minutes">
+          <option value="60">1 小时</option>
+          <option value="1440" selected>1 天</option>
+          <option value="10080">7 天</option>
+          <option value="43200">30 天</option>
+          <option value="0">永久（只能手动解除）</option>
+        </select>
+      </label>
+      <label>备注（给自己看的，可留空）
+        <input type="text" id="ban-dlg-note" maxlength="200" placeholder="例如：疯狂刷检测接口 / 批量注册小号" />
+      </label>
+      <div class="modal-ops">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>取消</button>
+        <button type="button" class="btn btn-primary" id="ban-dlg-ok">确认封禁</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="modal-settings" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box mid">
+      <h2>功能设置</h2>
+      <div class="set-group">
+        <label class="set-row"><input type="checkbox" id="set-autostart" /> 程序启动时自动检测全部接口</label>
+        <label class="set-row sub"><input type="checkbox" id="set-delstart" /> 检测后自动删除失效的接口</label>
+      </div>
+      <div class="set-group">
+        <label class="set-row"><input type="checkbox" id="set-timer" /> 定时自动检测</label>
+        <label class="set-row sub">每 <input type="number" id="set-interval" min="1" max="1440" value="60" /> 分钟检测一次</label>
+        <label class="set-row sub"><input type="checkbox" id="set-deltimer" /> 检测后自动删除失效的接口</label>
+      </div>
+      <div class="set-group">
+        <label class="set-row"><input type="checkbox" id="set-autoimport" /> 定时从抓取源自动导入节点</label>
+        <label class="set-row sub">每 <input type="number" id="set-import-interval" min="1" max="1440" value="60" /> 分钟导入一次</label>
+        <label class="set-row sub">导入格式校验
+          <select id="set-import-mode">
+            <option value="smart">智能（推荐）：后缀命中就放行，其余实测内容</option>
+            <option value="deep">严格：每个地址都实测内容，最慢但最准</option>
+            <option value="off">极速：只看后缀，不联网实测</option>
+          </select>
+        </label>
+        <label class="set-row sub">允许导入的格式
+          <input type="text" id="set-import-exts" placeholder="json,txt,m3u,m3u8" style="min-width:240px" />
+        </label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px" id="import-ext-chips">
+          <button type="button" class="btn btn-sm" data-ext="json">json</button>
+          <button type="button" class="btn btn-sm" data-ext="txt">txt</button>
+          <button type="button" class="btn btn-sm" data-ext="m3u">m3u（节目列表）</button>
+          <button type="button" class="btn btn-sm" data-ext="m3u8">m3u8（节目列表）</button>
+          <button type="button" class="btn btn-sm" data-ext="yaml">yaml</button>
+          <button type="button" class="btn btn-sm" data-ext="conf">conf</button>
+          <button type="button" class="btn btn-sm" data-ext="ini">ini</button>
+        </div>
+        <p class="muted small set-hint">
+          <strong>这个清单对所有导入入口生效</strong>：定时从抓取源自动导入、粘贴 / 文件导入、网页抓取后入库、批量导入、自动发现接口，
+          全部按同一套规则筛选。<strong>不在清单里的格式一律丢弃</strong>，不会进后台列表，更不会出现在前台。
+          <br />
+          <strong>判定顺序：</strong>
+          ① 网址后缀在清单里 → 直接放行（JSON 配置、TXT 文本、M3U / M3U8 节目列表）；
+          ② 后缀是 css / js / 图片 / 字体 / 压缩包 / 安装包 / 音视频 / 网页 → 直接丢弃，连请求都不发；
+          ③ 其它情况（包括 <code>/api.php/provide/vod/</code> 这种<strong>不带后缀</strong>的接口）→ 按上面的「校验模式」拉取网址前 16KB，
+          看真实内容是不是 JSON / M3U / 纯文本，是才收进来，是网页或二进制就扔掉。
+          <br />
+          <strong>「节目列表」就是 m3u / m3u8</strong>，两者填任意一个都同时认这两种。
+          想额外放行别的格式，直接在上面输入框里加（逗号分隔），例如 <code>json,txt,m3u,m3u8,yaml</code>。
+          <strong>清空输入框 = 关闭格式过滤</strong>（任何链接都收，不建议）。
+        </p>
+        <div class="set-row sub">选择抓取源：</div>
+        <div class="src-pick" id="import-src-list"></div>
+        <p class="muted small set-hint" id="import-src-missing" hidden></p>
+      </div>
+
+      <div class="set-group">
+        <h3 class="set-title">安全</h3>
+        <label class="set-row"><input type="checkbox" id="set-check-only-known" /> 检测接口只允许检测本站已存在的地址</label>
+        <p class="muted small set-hint">勾选后，别人就不能拿你的服务器去探测任意网址了；只允许检测：接口列表、抓取源、待审核投稿里已有的地址。留空（不勾）则任何访客都能检测任意网址。</p>
+        <label class="set-row"><input type="checkbox" id="set-cookie-secure" /> 登录凭证仅通过 HTTPS 传输（Cookie 加 Secure 标记）</label>
+        <p class="muted small set-hint">只有用 <code>https://</code> 打开本站时才勾；用 <code>http://</code> 打开还勾上，会导致登录状态存不住、反复掉线。</p>
+        <label class="set-row"><input type="checkbox" id="set-insecure-tls" /> 忽略 HTTPS 证书校验（GitHub 授权报 <code>fetch failed</code> 时勾选）</label>
+        <p class="muted small set-hint">装了 <strong>FastGithub</strong>、Clash（HTTPS 解密）、Fiddler 这类加速 / 抓包工具时，它们会用自己的证书转发流量，本程序不认这套证书，请求 GitHub 会失败。勾上后本程序所有 HTTPS 请求不再校验证书（只影响本程序，默认不勾）。</p>
+      </div>
+
+      <div class="set-group">
+        <h3 class="set-title">公开站防护</h3>
+        <label class="set-row"><input type="checkbox" id="set-guest-known-only" /> 游客 / 注册用户只能检测本站列表里已有的地址</label>
+        <p class="muted small set-hint">公开站的必要项。关掉之后任何人都能拿你的服务器去探测任意公网网址（等于免费探测器）。后台账号不受此限制。</p>
+        <label class="set-row"><input type="checkbox" id="set-trust-proxy" /> 本站部署在反向代理 / CDN 后面（信任 X-Forwarded-For）</label>
+        <p class="muted small set-hint">⚠️ <strong>直接对外暴露时千万别勾</strong>：这个请求头客户端可以随便伪造，勾上等于任何人换个假 IP 就能绕过所有限流。只有前面确实有 nginx / Cloudflare 时才勾。</p>
+        <label class="set-row sub">代理层数 <input type="number" id="set-proxy-hops" min="1" max="10" value="1" />（1 = 单层 nginx 或 CDN）</label>
+        <label class="set-row">全站每分钟最多对外发起 <input type="number" id="set-egress-per-min" min="0" max="10000" value="60" /> 次检测（0 = 不限制）</label>
+        <p class="muted small set-hint">防止被刷时把带宽和对端都打爆，也避免你的服务器 IP 被上游拉黑。</p>
+        <label class="set-row"><input type="checkbox" id="set-register-captcha" /> 注册需要人机校验（算术题）</label>
+        <p class="muted small set-hint">注册用户按账号计配额。不校验的话，脚本批量注册就能绕过配额。</p>
+        <label class="set-row">公开列表缓存 <input type="number" id="set-list-cache" min="0" max="600" value="5" /> 秒（0 = 不缓存）</label>
+        <p class="muted small set-hint">前台列表最热，缓存几秒能显著减少读盘；改完接口最多晚这么多秒才在主页出现。</p>
+        <label class="set-row">滥用日志保留 <input type="number" id="set-abuse-keep" min="0" max="10000" value="500" /> 条（0 = 不记录）</label>
+        <p class="muted small set-hint">记录触发限流的 IP 和原因，在「数据概览」里看。</p>
+      </div>
+
+      <div class="set-group">
+        <h3 class="set-title">IP 封禁（黑名单）</h3>
+        <p class="muted small set-hint">滥用日志只是「记下来」，这里才是真正<strong>拦在门外</strong>：被封的 IP 连首页都打不开。支持单个 IP <code>1.2.3.4</code>、网段 <code>1.2.3.0/24</code>、通配 <code>192.168.*.*</code>；到期自动解封。</p>
+        <div class="ban-row">
+          <input type="text" id="ban-ip" placeholder="IP 或网段" />
+          <select id="ban-minutes">
+            <option value="60">1 小时</option>
+            <option value="1440" selected>1 天</option>
+            <option value="10080">7 天</option>
+            <option value="43200">30 天</option>
+            <option value="0">永久</option>
+          </select>
+          <input type="text" id="ban-note" maxlength="200" placeholder="备注（可空）" />
+          <button type="button" class="btn btn-sm btn-primary" id="btn-ban-add">封禁</button>
+        </div>
+        <p class="muted small set-hint">⚠️ <strong>本机 127.0.0.1 和已登录的系统用户永远不被拦</strong>，所以就算封错自己也能进来解封；实在进不去后台，可在启动前设环境变量 <code>BAN_DISABLE=1</code> 临时全部停用。</p>
+        <div id="ban-list" class="ban-list muted small">加载中…</div>
+      </div>
+
+      <div class="set-group">
+        <h3 class="set-title">前台「检测全部」</h3>
+        <p class="muted small set-hint">以下几项<strong>只对游客 / 注册用户生效</strong>；后台登录用户不限次数、不限条数。</p>
+        <label class="set-row">每批检测 <input type="number" id="set-ca-batch" min="1" max="200" value="30" /> 条，批间隔 <input type="number" id="set-ca-interval" min="0" max="60" value="1" /> 秒</label>
+        <label class="set-row">每 <input type="number" id="set-ca-window" min="1" max="1440" value="5" /> 分钟内最多检测 <input type="number" id="set-ca-times" min="1" max="100" value="1" /> 次</label>
+        <label class="set-row">单次最多检测 <input type="number" id="set-ca-max" min="0" max="5000" value="200" /> 条（0 = 不限制）</label>
+        <label class="set-row">批内并发 <input type="number" id="set-ca-conc" min="1" max="32" value="6" /> 条</label>
+        <p class="muted small set-hint">并发才是真正决定「有多重」的旋钮，批大小主要影响进度粒度。想让服务器更轻就调小并发。</p>
+        <label class="set-row"><input type="checkbox" id="set-ca-stale" /> 超出上限时优先检测「最久没检测过」的条目</label>
+        <p class="muted small set-hint">不勾的话每次都测同样的前 N 条，第 N+1 条以后永远轮不到。</p>
+        <p class="muted small set-hint" id="set-ca-estimate"></p>
+      </div>
+
+      <div class="set-group">
+        <h3 class="set-title">主页时间显示</h3>
+        <label class="set-row">
+          提示条右侧显示：
+          <select id="set-home-time-mode">
+            <option value="content">内容更新（接口增删改）</option>
+            <option value="check">状态检测（可用性新鲜度）</option>
+            <option value="both">两个都显示</option>
+          </select>
+        </label>
+        <p class="muted small set-hint" id="set-home-time-info"></p>
+      </div>
+
+      <div class="set-group">
+        <h3 class="set-title">列表容量与自动清理</h3>
+        <label class="set-row">接口列表最多保留 <input type="number" id="set-max-configs" min="0" max="100000" value="0" /> 条（0 = 不限制）</label>
+        <p class="muted small set-hint">超出的会按「存入时间」从旧到新自动删掉；收藏的接口不会被删。</p>
+        <label class="set-row">
+          <input type="checkbox" id="set-clean-bad-on" /> 自动清理：
+          <input type="number" id="set-clean-bad-days" min="1" max="365" value="7" /> 天内连续
+          <input type="number" id="set-clean-bad-times" min="1" max="99" value="3" /> 次检测都失效的接口自动删除
+        </label>
+        <p class="muted small set-hint">例如「7 天内连续 3 次」= 第一次检测失败起算，7 天内失败满 3 次就清理掉；收藏的接口跳过。</p>
+        <label class="set-row">每个网址的检测记录保留 <input type="number" id="set-check-keep-days" min="0" max="3650" value="30" /> 天（0 = 永久保留）</label>
+        <p class="muted small set-hint">每个网址只保存最近一次检测结果，超过天数没再检测就自动清掉，避免记录文件越攒越大。</p>
+      </div>
+
+      <div class="set-group">
+        <h3 class="set-title">影视仓配置源</h3>
+        <p class="muted small set-hint">自动 / 手动抓取的参数都在「自动发现接口」弹窗里改，这里只保留内置源的一键恢复。</p>
+        <div class="set-row">
+          <button type="button" class="btn btn-sm" id="btn-restore-builtin-src">恢复内置配置源</button>
+          <span class="muted small">误删了内置的影视仓 / TVBox 配置源，点这里可以一键找回（已存在的不会重复添加）</span>
+        </div>
+      </div>
+      <div class="set-group">
+        <h3 class="set-title">运行摘要（自动发现）</h3>
+        <label class="set-row">最多保留 <input type="number" id="set-disc-log-keep" min="5" max="500" value="20" /> 条</label>
+        <label class="set-row">页面只显示最近 <input type="number" id="set-disc-log-show" min="1" max="200" value="10" /> 条</label>
+        <p class="muted small set-hint">「最近几轮运行摘要」每跑完一轮记一条（失败、GitHub 授权也算一条），超出「最多保留」会自动丢掉最旧的；显示条数只影响页面上看到多少条。手动删除在摘录列表里做。</p>
+      </div>
+      <div class="set-group">
+        <label class="set-row"><input type="checkbox" id="set-gh-mirror" /> GitHub 链接自动镜像加速</label>
+        <p class="muted small set-hint">抓 <code>github.com</code> / <code>raw.githubusercontent.com</code> 开头的地址时，先直连，失败再按下面的顺序逐个尝试镜像；<code>/blob/</code> 链接会自动转成 raw。</p>
+        <label class="set-row sub"><input type="checkbox" id="set-gh-autodiscover" /> 自动获取有效镜像代理（定期实测候选库，把可用的并入下方列表）</label>
+        <label class="set-row sub">每 <input type="number" id="set-gh-autodiscover-min" min="0" max="1440" value="60" /> 分钟获取一次（0 = 只在需要时触发）</label>
+        <p class="muted small set-hint" id="set-gh-autodiscover-info"></p>
+        <div class="gh-mirror-box">
+          <div class="gh-mirror-title">
+            镜像代理地址
+            <span class="muted small">（内置与自定义都能改：改名称/地址后点该行「保存」，「测试」可验证是否可用，「删除」可移除）</span>
+            <button type="button" class="btn btn-sm" id="btn-gh-mirror-reset">恢复默认</button>
+            <button type="button" class="btn btn-sm" id="btn-gh-mirror-sort">检测全部并重新排序</button>
+          </div>
+          <div class="gh-mirror-list" id="gh-mirror-list"></div>
+          <div class="gh-mirror-add">
+            <input type="text" id="gh-new-label" placeholder="名称，如 gh.llkk.cc" />
+            <input type="text" id="gh-new-tpl" placeholder="代理地址，如 https://gh.llkk.cc/{url}" />
+            <button type="button" class="btn btn-sm" id="btn-gh-mirror-add">添加</button>
+          </div>
+          <p class="muted small set-hint"><code>{url}</code> 会替换成原始文件地址；不写 <code>{url}</code> 时会自动把地址拼在末尾。左侧勾选框可停用该条线路，↑↓ 可调整尝试顺序（直连失败后按此顺序逐个尝试）。</p>
+          <div class="gh-discover">
+            <div class="gh-discover-head">
+              <span class="gh-discover-title">自动获取有效代理</span>
+              <button type="button" class="btn btn-sm" id="btn-gh-discover">自动获取并测试</button>
+            </div>
+            <input type="text" id="gh-discover-src" placeholder="可选：代理列表网页地址，每行一个，如 https://ghproxylist.com/" />
+            <label class="gh-discover-opt"><input type="checkbox" id="gh-discover-builtin" checked /> 同时测试内置候选库（联网检索整理的常见代理）</label>
+            <label class="gh-discover-opt"><input type="checkbox" id="gh-discover-autoadd" checked /> 把实测可用的代理<strong>自动转为内置镜像</strong>（速度快的排前面）</label>
+            <div class="gh-discover-result" id="gh-discover-result"></div>
+            <div class="gh-discover-ops" id="gh-discover-ops" hidden>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-gh-discover-add">添加选中项到列表</button>
+              <span class="muted small" id="gh-discover-stat"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="set-group">
+        <label class="set-row"><input type="checkbox" id="set-email-verify" /> 注册需要邮箱验证码</label>
+        <label class="set-row sub"><input type="checkbox" id="set-welcome-mail" /> 注册成功后给验证邮箱发送账号信息邮件（包含用户名和密码）</label>
+        <div class="smtp-grid">
+          <label class="smtp-field">SMTP 服务器<input type="text" id="set-smtp-host" placeholder="smtp.qq.com" /></label>
+          <label class="smtp-field">端口<input type="number" id="set-smtp-port" min="1" max="65535" placeholder="465" /></label>
+          <label class="smtp-field">连接加密
+            <select id="set-smtp-secure">
+              <option value="1">SSL（465）</option>
+              <option value="0">STARTTLS（587 / 25）</option>
+            </select>
+          </label>
+          <label class="smtp-field">发件邮箱<input type="text" id="set-smtp-user" placeholder="xxx@qq.com" /></label>
+          <label class="smtp-field wide">授权码 / 密码<input type="password" id="set-smtp-pass" placeholder="QQ、163 填「授权码」，不是登录密码" autocomplete="new-password" /></label>
+          <label class="smtp-field wide">发件人显示名<input type="text" id="set-smtp-from" placeholder="留空则用上面的发件邮箱" /></label>
+        </div>
+        <div class="smtp-test-row">
+          <input type="text" id="smtp-test-to" placeholder="测试收件邮箱" />
+          <button type="button" class="btn btn-sm" id="btn-smtp-test">发送测试邮件</button>
+        </div>
+        <p class="muted small set-hint">填完先点「发送测试邮件」确认能收到，再勾上「注册需要邮箱验证码」并保存。授权码在各邮箱后台的「POP3/SMTP 服务」里生成。</p>
+      </div>
+      <p class="muted small" id="set-lastrun"></p>
+      <p class="muted small" id="set-lastimport"></p>
+      <p class="muted small">⚠️「自动删除」会直接从列表移除失效接口（收藏的节点会跳过），不可恢复。</p>
+      <div class="set-group">
+        <h3 class="set-title">配置备份</h3>
+        <p class="muted small set-hint">导出当前全部站点数据（设置、抓取源、接口列表、站点信息、自动发现等）作为备份文件；导入可整体恢复。备份文件包含账号密码等敏感信息，请妥善保管。</p>
+        <div class="smtp-test-row">
+          <button type="button" class="btn btn-sm" id="btn-config-export">导出配置</button>
+          <button type="button" class="btn btn-sm" id="btn-config-import">导入配置</button>
+          <button type="button" class="btn btn-sm btn-danger" id="btn-config-reset">恢复默认配置</button>
+          <input type="file" id="config-import-file" accept=".json,application/json" hidden />
+        </div>
+        <p class="muted small set-hint">「恢复默认配置」= 设置回出厂默认 + 抓取源恢复为内置清单（接口列表保留）。</p>
+      </div>
+      <div class="modal-ops">
+        <button type="button" class="btn" id="btn-settings-test">立即检测一次</button>
+        <button type="button" class="btn" id="btn-settings-import">立即导入一次</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>取消</button>
+        <button type="button" class="btn btn-primary" id="btn-settings-save">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 从网页抓取 -->
+  <div class="modal" id="modal-fetch" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box wide">
+      <h2>手动从网页抓取接口地址</h2>
+      <p class="muted small">保存常用抓取源，勾选后一次抓多个；也可以临时输入网址直接抓。</p>
+
+      <details class="src-block fold-src" id="src-block-fold">
+        <summary class="src-head fold-head" title="点击展开 / 收起">
+          <span>已保存的抓取源</span>
+          <span class="muted small" id="src-count"></span>
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-sm" id="btn-src-check-all">检测全部</button>
+          <button type="button" class="btn btn-sm btn-ghost btn-danger" id="btn-src-del" disabled>批量删除</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-fetch-selected" disabled>抓取选中</button>
+          <span class="muted small" id="src-sel"></span>
+          <span class="fold-caret" aria-hidden="true">▶</span>
+        </summary>
+        <div class="src-list src-table-wrap">
+          <table class="tbl src-tbl">
+            <thead>
+              <tr>
+                <th class="c-idx"><input type="checkbox" id="src-all" title="全选 / 取消全选" /> 序号</th>
+                <th class="c-name">名称</th>
+                <th class="c-url">链接 URL</th>
+                <th class="c-status th-sort" id="src-th-status" title="点击按检测状态排序">状态</th>
+                <th class="c-fav">收藏</th>
+                <th class="c-time th-sort" id="src-th-time" title="点击按存入时间排序">存入时间</th>
+                <th class="c-note th-sort" id="src-th-note" title="点击按备注排序">备注</th>
+                <th class="c-ops">操作</th>
+              </tr>
+            </thead>
+            <tbody id="src-list"></tbody>
+          </table>
+        </div>
+      </details>
+
+      <div class="fetch-bar">
+        <input type="url" id="f-page-url" placeholder="临时输入一个网址，例如 https://example.com/user.php" />
+        <button type="button" class="btn" id="btn-fetch-go">抓取</button>
+        <button type="button" class="btn" id="btn-save-src">保存为源</button>
+      </div>
+
+      <div class="fetch-status muted small" id="fetch-status"></div>
+      <div class="modal-ops fetch-ops">
+        <label class="check-all"><input type="checkbox" id="fetch-all" /> 全选</label>
+        <label class="check-all" title="勾选后，抓到即全部写入列表，不用再逐条勾选">
+          <input type="checkbox" id="fetch-autosave" /> 抓取后自动保存
+        </label>
+        <span class="muted small" id="fetch-count"></span>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-sm" id="btn-fetch-check">检测全部</button>
+        <button type="button" class="btn btn-sm" id="btn-fetch-onlyok" disabled>仅选可用</button>
+        <button type="button" class="btn" id="btn-fetch-copy" disabled>复制全部</button>
+        <button type="button" class="btn" data-close>关闭</button>
+        <button type="button" class="btn btn-primary" id="btn-fetch-import" disabled>导入选中</button>
+      </div>
+      <div class="fetch-list" id="fetch-list"></div>
+    </div>
+  </div>
+
+  <!-- 自动发现 TVbox / 影视仓接口 -->
+  <div class="modal nested" id="modal-tvbox" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box wide">
+      <div class="user-tabs" id="tvbox-tabs">
+        <button type="button" class="tab on" data-tvtab="auto">自动运行</button>
+        <button type="button" class="tab" data-tvtab="manual">手动运行</button>
+      </div>
+
+      <div id="tvbox-tab-auto" hidden>
+        <div class="disc-notice" id="disc-auto-notice" hidden></div>
+        <p class="muted small">按关键词上网检索含配置源的网页，逐个做「能解析成配置」的体检，再把有效接口实测一遍。以每日时刻为锚点、之后每隔 N 分钟重复一轮。</p>
+
+        <div class="disc-fields">
+          <label class="disc-fi disc-fi-key">关键词（每行一个）
+            <textarea id="disc-keywords" rows="3" placeholder="tvbox 影视仓 配置&#10;tvbox json 接口"></textarea>
+          </label>
+          <label class="disc-fi disc-fi-combine">关键词组合
+            <select id="disc-combine">
+              <option value="single">词组单独检索</option>
+              <option value="pair">词组 + 两两组合</option>
+            </select>
+          </label>
+          <label class="disc-fi disc-fi-time">每天开始
+            <input type="time" id="disc-daily" value="03:00" />
+          </label>
+          <label class="disc-fi disc-fi-num">之后每隔
+            <span class="disc-inline"><input type="number" id="disc-interval" min="0" max="10080" step="1" value="360" /><span class="disc-unit">分钟</span></span>
+          </label>
+        </div>
+
+        <div class="disc-opts">
+          <label class="check-all"><input type="checkbox" id="disc-save-pages" checked /> 有效网页存入抓取源</label>
+          <label class="check-all"><input type="checkbox" id="disc-auto-import" checked /> 有效接口自动入库</label>
+          <label class="check-all"><input type="checkbox" id="disc-web-search" checked /> 搜索引擎补充</label>
+          <span class="spacer"></span>
+          <span class="muted small" id="disc-queries-preview"></span>
+        </div>
+
+        <details class="disc-adv">
+          <summary class="muted small">上限与过滤（一般不用改）</summary>
+          <div class="disc-grid disc-grid-3">
+            <label class="disc-field">每轮最多查询数
+              <input type="number" id="disc-max-queries" min="1" max="40" value="8" />
+            </label>
+            <label class="disc-field">每轮最多网页
+              <input type="number" id="disc-max-pages" min="1" max="200" value="40" />
+            </label>
+            <label class="disc-field">每轮最多接口
+              <input type="number" id="disc-max-apis" min="1" max="600" value="120" />
+            </label>
+            <label class="disc-field">单轮最长（分钟）
+              <input type="number" id="disc-timeout" min="1" max="60" value="8" />
+            </label>
+            <label class="disc-field">同一网页跳过天数
+              <input type="number" id="disc-skip-days" min="0" max="365" value="7" />
+            </label>
+            <label class="disc-field">额外黑名单域名
+              <input type="text" id="disc-extra-block" placeholder="用逗号分隔" />
+            </label>
+          </div>
+        </details>
+
+        <div class="modal-ops disc-ops">
+          <button type="button" class="btn disc-btn state-off" id="btn-disc-auto">启动自动运行</button>
+          <button type="button" class="btn btn-sm" id="btn-disc-save">保存设置</button>
+          <span class="spacer"></span>
+          <span class="muted small" id="disc-auto-hint"></span>
+        </div>
+
+        <div class="disc-status" id="disc-auto-status"></div>
+
+        <details class="disc-adv" id="disc-gh-wrap">
+          <summary class="muted small">检索配额（GitHub 授权）<span class="disc-gh-brief" id="disc-gh-brief"></span></summary>
+          <div class="disc-gh">
+            <div class="row">
+              <select id="disc-gh-mode">
+                <option value="anon">匿名（60 次/小时）</option>
+                <option value="token">已授权（正常 5,000 次/小时）</option>
+              </select>
+              <span class="muted small" id="disc-gh-state">匿名</span>
+              <span class="spacer"></span>
+              <button type="button" class="btn btn-sm" id="btn-disc-gh-rate">刷新配额</button>
+            </div>
+            <div class="disc-notice" id="disc-gh-alert" hidden></div>
+            <div class="muted small" id="disc-gh-quota"></div>
+
+            <div class="disc-device" id="disc-device-box" hidden>
+              <p class="small">把这个码填到 GitHub（15 分钟内有效）：</p>
+              <div class="disc-code" id="disc-user-code">— — —</div>
+              <p class="small"><a href="https://github.com/login/device" target="_blank" rel="noopener">打开 github.com/login/device</a>，粘进去点 Authorize</p>
+              <p class="muted small" id="disc-device-hint"></p>
+            </div>
+
+            <details class="disc-adv">
+              <summary class="muted small">第一次用？点这里看怎么建 OAuth App（只需做一次）</summary>
+              <ol class="disc-tips">
+                <li>打开 <a href="https://github.com/settings/applications/new" target="_blank" rel="noopener">github.com/settings/applications/new</a></li>
+                <li>Application name 填「配置源站」；Homepage URL 填 <code>https://github.com</code>；Authorization callback URL 填 <code>http://127.0.0.1</code></li>
+                <li>创建后进应用详情页，勾上 <strong>Enable Device Flow</strong>（不勾会报错）</li>
+                <li>复制页面上的 <strong>Client ID</strong>，填到下面这一栏</li>
+              </ol>
+            </details>
+
+            <div class="row">
+              <input type="text" id="disc-client-id" placeholder="Client ID（Ov23li... / Iv1....）" />
+              <button type="button" class="btn btn-sm btn-primary" id="btn-disc-auth">一键授权</button>
+              <button type="button" class="btn btn-sm" id="btn-disc-logout">断开授权</button>
+            </div>
+
+            <details class="disc-adv" id="disc-pat-wrap">
+              <summary class="muted small">一键授权老是报 404？点这里改用「粘贴令牌」（更省事，永久有效）</summary>
+              <div class="row">
+                <input type="password" id="disc-gh-token" placeholder="粘贴令牌（ghp_... 或 github_pat_...）" autocomplete="off" spellcheck="false" />
+                <button type="button" class="btn btn-sm btn-primary" id="btn-disc-gh-token-save">保存令牌</button>
+              </div>
+              <p class="muted small">令牌只存在本机 <code>data/gh.json</code>，界面只显示前 4 位和后 4 位，不会上传到任何地方。</p>
+              <ol class="disc-tips">
+                <li>打开 <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">github.com/settings/tokens/new</a>（Tokens (classic) → Generate new token）</li>
+                <li>Note 随便填，Expiration 选 <code>No expiration</code>，下面的权限<strong>一个都不用勾</strong></li>
+                <li>点最下面 <strong>Generate token</strong>，复制 <code>ghp_</code> 开头的令牌（只显示一次），粘到上面</li>
+                <li>成功后状态变成「已授权 @你的用户名」；<strong>真实配额会自动测一遍</strong>——正常是 5,000 次/小时，如果测出来只有 60，说明这个账号被 GitHub 限制了（多半是 flagged as spammy），程序会保持匿名并给出提示</li>
+              </ol>
+            </details>
+          </div>
+        </details>
+
+        <details class="disc-adv">
+          <summary class="muted small">最近几轮运行摘要<span class="muted small" id="disc-log-brief"></span></summary>
+          <div class="disc-log-ops">
+            <label class="check-all"><input type="checkbox" id="disc-log-all" /> 全选</label>
+            <button type="button" class="btn btn-sm btn-danger-ghost" id="btn-disc-log-del">删除选中</button>
+            <span class="spacer"></span>
+            <span class="muted small" id="disc-log-stat"></span>
+          </div>
+          <div class="disc-log-range">
+            <span class="muted small">按时间段删除：</span>
+            <input type="datetime-local" id="disc-log-from" />
+            <span class="muted small">至</span>
+            <input type="datetime-local" id="disc-log-to" />
+            <button type="button" class="btn btn-sm" id="btn-disc-log-del-range">删除该时间段</button>
+          </div>
+          <p class="muted small set-hint">时间段按本机时间、含所选的一分钟；只删这里的历史记录，不影响抓取源和接口列表。</p>
+          <div class="disc-log" id="disc-log"></div>
+        </details>
+      </div>
+
+      <div id="tvbox-tab-manual" hidden>
+        <div class="disc-notice" id="disc-manual-notice" hidden></div>
+        <p class="muted small">点「启动手动运行」→ 自动运行立即暂停 → 跑一轮 → 结果列在下面，<strong>哪些网页进抓取源、哪些接口进列表，你勾选</strong>，点保存才写入。再点一次按钮即停止。</p>
+
+        <div class="disc-fields">
+          <label class="disc-fi disc-fi-key">关键词（每行一个，与自动运行共用）
+            <textarea id="disc-keywords-m" rows="3" placeholder="tvbox 影视仓 配置"></textarea>
+          </label>
+          <label class="disc-fi disc-fi-combine">关键词组合
+            <select id="disc-combine-m">
+              <option value="single">词组单独检索</option>
+              <option value="pair">词组 + 两两组合</option>
+            </select>
+          </label>
+          <label class="disc-fi disc-fi-num">轮次间隔
+            <span class="disc-inline"><input type="number" id="disc-interval-m" min="0" max="10080" step="1" value="360" /><span class="disc-unit">分钟</span></span>
+          </label>
+        </div>
+
+        <div class="modal-ops disc-ops">
+          <button type="button" class="btn disc-btn state-off" id="btn-disc-manual">启动手动运行</button>
+          <button type="button" class="btn btn-sm" id="btn-disc-manual-save">保存设置</button>
+          <span class="spacer"></span>
+          <span class="muted small" id="disc-manual-hint"></span>
+        </div>
+
+        <div class="disc-status" id="disc-manual-status"></div>
+
+        <div class="disc-result" id="disc-result" hidden>
+          <div class="disc-result-head">
+            <strong>本轮结果</strong>
+            <span class="muted small" id="disc-result-stat"></span>
+            <span class="spacer"></span>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-disc-commit">保存勾选项</button>
+            <button type="button" class="btn btn-sm" id="btn-disc-skip">跳过本轮</button>
+          </div>
+
+          <div class="disc-sub">
+            <div class="disc-sub-head">
+              <span>网页 → 进「已保存的抓取源」</span>
+              <label class="check-all"><input type="checkbox" id="disc-all-pages" /> 全选可入源</label>
+            </div>
+            <div class="disc-list" id="disc-pages"></div>
+          </div>
+
+          <div class="disc-sub">
+            <div class="disc-sub-head">
+              <span>接口 → 进接口列表</span>
+              <label class="check-all"><input type="checkbox" id="disc-all-apis" /> 全选可入库</label>
+            </div>
+            <div class="disc-list" id="disc-apis"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-ops">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 登录 -->
+  <div class="modal" id="modal-login" hidden>
+    <div class="modal-mask"></div>
+    <div class="modal-box">
+      <h2>后台登录</h2>
+      <p class="muted small">默认账号 <code>admin</code> / <code>admin</code>，登录后请及时修改。</p>
+      <form id="login-form">
+        <label>用户名<input type="text" id="f-user" value="admin" autocomplete="username" required /></label>
+        <label>密码<input type="password" id="f-pass" autocomplete="current-password" required /></label>
+        <div class="modal-ops">
+          <a class="btn" href="/">返回前台</a>
+          <button type="submit" class="btn btn-primary">登录</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 编辑投稿 -->
+  <div class="modal" id="modal-pending" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box">
+      <h2>编辑投稿</h2>
+      <p class="muted small">可以改名和改链接，通过审核时会用修改后的内容。</p>
+      <form id="pending-form">
+        <label>名称<input type="text" id="p-name" maxlength="40" placeholder="留空则自动取域名" /></label>
+        <label>链接 URL<i>*</i><input type="text" id="p-url" required placeholder="例如：example.com/tvbox.json（可省略 http://）" /></label>
+        <label>联系方式<span class="opt-tag">选填</span><input type="text" id="p-contact" maxlength="60" placeholder="投稿者留的 QQ / 微信 / 邮箱" /></label>
+        <label>备注<span class="opt-tag">选填</span><input type="text" id="p-note" maxlength="200" placeholder="投稿者填写的说明" /></label>
+        <div class="modal-ops">
+          <button type="button" class="btn" data-close>取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 查看 / 编辑留言 -->
+  <div class="modal" id="modal-message-edit" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box">
+      <h2>查看 / 编辑留言</h2>
+      <p class="muted small" id="mg-meta"></p>
+      <form id="message-form">
+        <label>留言内容<i>*</i><textarea id="mg-content" rows="4" maxlength="100" required></textarea></label>
+        <label>联系方式<span class="opt-tag">选填</span><input type="text" id="mg-contact" maxlength="60" placeholder="QQ / 微信 / 邮箱" /></label>
+        <div class="modal-ops">
+          <button type="button" class="btn" data-close>取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 通用确认框 -->
+  <div class="modal" id="modal-confirm" hidden>
+    <div class="modal-mask"></div>
+    <div class="modal-box confirm-box">
+      <h2 id="confirm-title">确认操作</h2>
+      <p class="confirm-msg" id="confirm-msg"></p>
+      <div class="modal-ops">
+        <button type="button" class="btn" id="confirm-cancel">取消</button>
+        <button type="button" class="btn btn-danger-solid" id="confirm-ok">确定删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="/admin.js"></script>
+</body>
+</html>

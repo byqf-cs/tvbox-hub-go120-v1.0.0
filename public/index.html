@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TVBox 配置查看</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="disclaimer">
+    <div class="wrap">所有资源来源于网络和网友分享，如有侵权请致信：<a href="mailto:30680297@qq.com">30680297@qq.com</a>，收信立删，谢谢！</div>
+  </div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <div class="logo">TV</div>
+        <div>
+          <h1 id="site-name">TVBox 配置查看</h1>
+          <p class="sub">选择需要的接口，点「复制」导入播放器</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="user-chip" id="user-chip" hidden></span>
+        <button class="btn" id="btn-message">我要留言</button>
+        <button class="btn" id="btn-user">登录 / 注册</button>
+        <button class="btn btn-ghost" id="btn-user-logout" hidden>退出</button>
+        <a class="btn" href="/admin">管理后台</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card submit-card">
+      <details class="fold-card" id="submit-fold">
+        <summary class="card-head fold-head" title="点击展开 / 收起">
+          <div>
+            <h2>提交新配置</h2>
+            <p class="sub">填写名称和接口地址，审核通过后自动上架</p>
+          </div>
+          <span class="fold-caret" aria-hidden="true">▶</span>
+        </summary>
+        <form class="submit-form" id="submit-form">
+          <div class="fields">
+            <label>配置名称
+              <input type="text" id="s-name" placeholder="例如：我的TV接口" maxlength="40" autocomplete="off" />
+            </label>
+            <label>配置 URL <i>*</i>
+              <input type="text" id="s-url" placeholder="例如：http://example.com/tvbox.json" maxlength="500" required autocomplete="off" inputmode="url" />
+              <span class="field-hint muted small">可以省略 http:// 或 https://，会自动补全</span>
+            </label>
+            <label>联系方式<span class="opt-tag">选填</span>
+              <input type="text" id="s-contact" placeholder="QQ / 微信 / 邮箱，方便审核结果通知你" maxlength="60" autocomplete="off" />
+            </label>
+            <label>备注<span class="opt-tag">选填</span>
+              <input type="text" id="s-note" placeholder="接口说明、使用方法、地区限制等" maxlength="200" autocomplete="off" />
+            </label>
+          </div>
+          <div class="submit-ops">
+            <button type="submit" class="btn btn-success" id="btn-submit">提交审核</button>
+            <span class="muted small">审核成功后，会显示在配置列表中。请勿提交侵权或需要授权的内容。</span>
+          </div>
+        </form>
+      </details>
+    </section>
+
+    <div class="notice" id="notice">
+      <span class="notice-text" id="notice-text"></span>
+      <span class="notice-updated" id="notice-updated" hidden></span>
+    </div>
+
+    <section class="stats">
+      <div class="stat"><span class="num" id="stat-total">0</span><span class="label">接口总数</span></div>
+      <div class="stat"><span class="num ok" id="stat-ok">0</span><span class="label">检测可用</span></div>
+      <div class="stat"><span class="num bad" id="stat-bad">0</span><span class="label">已失效</span></div>
+      <div class="stat"><span class="num" id="stat-unknown">0</span><span class="label">未检测</span></div>
+    </section>
+
+    <section class="toolbar">
+      <div class="search">
+        <input type="search" id="search" placeholder="搜索名称或链接…" autocomplete="off" />
+      </div>
+      <div class="filters">
+        <select id="filter">
+          <option value="all">全部状态</option>
+          <option value="ok">仅可用</option>
+          <option value="bad">仅失效</option>
+          <option value="unknown">仅未检测</option>
+        </select>
+        <label class="check-all" id="fav-filter-wrap" hidden><input type="checkbox" id="only-fav" /> 只看收藏</label>
+        <button class="btn" id="btn-check-all">检测全部</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="table-scroll">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th class="c-idx">#</th>
+              <th class="c-name">名称</th>
+              <th class="c-url">链接 URL</th>
+              <th class="c-status th-sort" id="th-status" title="点击按检测延时排序">状态</th>
+              <th class="c-ops">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="empty" hidden>
+        <p>暂无配置源</p>
+        <p class="muted">前往「管理后台」添加</p>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p class="muted">接口由网友分享，可用性随时变化；仅用于管理你自己有权限的接口地址。</p>
+      <p class="muted"><a href="/admin">管理后台</a></p>
+    </footer>
+  </main>
+
+  <!-- 登录 / 注册 -->
+  <div class="modal" id="modal-user" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box">
+      <div class="user-tabs">
+        <button type="button" class="tab on" data-tab="login">登录</button>
+        <button type="button" class="tab" data-tab="register">注册</button>
+      </div>
+      <form id="form-login">
+        <label>用户名<input type="text" id="u-name" autocomplete="username" required /></label>
+        <label>密码<input type="password" id="u-pass" autocomplete="current-password" required /></label>
+        <div class="modal-ops">
+          <button type="button" class="btn" data-close>取消</button>
+          <button type="submit" class="btn btn-primary">登录</button>
+        </div>
+      </form>
+      <form id="form-register" hidden>
+        <label>用户名<input type="text" id="r-name" autocomplete="username" placeholder="3-20 位字母、数字或下划线" required /></label>
+        <label>密码<input type="password" id="r-pass" autocomplete="new-password" placeholder="至少 6 位" required /></label>
+        <label>确认密码<input type="password" id="r-pass2" autocomplete="new-password" required /></label>
+        <div class="contact-fields">
+          <label>QQ 号<i class="opt">选填</i><input type="text" id="r-qq" inputmode="numeric" maxlength="12" placeholder="方便联系" /></label>
+          <label>微信号<i class="opt">选填</i><input type="text" id="r-wechat" maxlength="40" placeholder="方便联系" /></label>
+          <label>电子邮箱<i class="opt" id="r-email-opt">选填</i><input type="text" id="r-email" maxlength="80" placeholder="name@example.com" /></label>
+        </div>
+        <div class="code-row" id="code-row" hidden>
+          <input type="text" id="r-code" maxlength="6" inputmode="numeric" placeholder="6 位邮箱验证码" autocomplete="one-time-code" />
+          <button type="button" class="btn" id="btn-send-code">获取验证码</button>
+        </div>
+        <div class="code-row" id="captcha-row" hidden>
+          <input type="text" id="r-captcha" maxlength="4" inputmode="numeric" placeholder="校验题答案" />
+          <span class="muted small" id="captcha-q" style="align-self:center;white-space:nowrap"></span>
+          <button type="button" class="btn" id="btn-captcha-refresh" title="换一题">换一题</button>
+        </div>
+        <p class="muted small contact-hint" id="register-hint">联系方式仅管理员可见，用于账号找回和必要沟通，不会公开展示。</p>
+        <div class="modal-ops">
+          <button type="button" class="btn" data-close>取消</button>
+          <button type="submit" class="btn btn-primary">注册并登录</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 我要留言（无需登录，同一网络每小时最多 3 条，每条 ≤ 100 字） -->
+  <div class="modal" id="modal-message" hidden>
+    <div class="modal-mask" data-close></div>
+    <div class="modal-box">
+      <h2>我要留言</h2>
+      <p class="muted small">欢迎留下你的想法、接口推荐或问题反馈。留言不需要登录，但同一网络每小时最多 3 条，每条最多 100 字。</p>
+      <form id="form-message">
+        <label>留言内容 <i>*</i>
+          <textarea id="m-content" rows="4" maxlength="100" placeholder="最多 100 字" required></textarea>
+          <span class="field-hint muted small"><span id="m-count">0</span> / 100 字</span>
+        </label>
+        <label>联系方式<span class="opt-tag">选填</span>
+          <input type="text" id="m-contact" maxlength="60" placeholder="QQ / 微信 / 邮箱，方便回复你" autocomplete="off" />
+        </label>
+        <div class="modal-ops">
+          <button type="button" class="btn" data-close>取消</button>
+          <button type="submit" class="btn btn-primary" id="btn-message-send">提交留言</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 通用确认框 -->
+  <div class="modal" id="modal-confirm" hidden>
+    <div class="modal-mask"></div>
+    <div class="modal-box confirm-box">
+      <h2 id="confirm-title">确认操作</h2>
+      <p class="confirm-msg" id="confirm-msg"></p>
+      <div class="modal-ops">
+        <button type="button" class="btn" id="confirm-cancel">取消</button>
+        <button type="button" class="btn btn-danger-solid" id="confirm-ok">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="/home.js"></script>
+</body>
+</html>
