@@ -1,0 +1,31 @@
+# TVBox Hub（Go 版）systemd 服务文件
+# 手动部署参考；推荐用 install.sh 一键安装（会自动生成并填好路径）。
+#
+# 安装位置：/etc/systemd/system/tvbox-hub.service
+# 使用前请确认下方 User / WorkingDirectory / ExecStart / EnvironmentFile 路径正确。
+
+[Unit]
+Description=TVBox Hub 配置源站（Go 版）
+After=network.target
+
+[Service]
+Type=simple
+# 以专用非 root 用户运行，禁止提权
+User=tvbox
+Group=tvbox
+WorkingDirectory=/opt/tvbox-hub
+ExecStart=/opt/tvbox-hub/tvbox-hub
+
+# 配置全部放独立 env 文件（600 权限，含初始管理员密码等敏感信息）
+EnvironmentFile=/opt/tvbox-hub/tvbox-hub.env
+
+# 崩溃/退出后自动重启
+Restart=on-failure
+RestartSec=5
+
+# 基础安全加固
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
