@@ -1,0 +1,7 @@
+node_modules/
+dist/
+build/sea-prep.blob
+build/sea-config.json
+data/auth.json
+data/.secret
+*.log
